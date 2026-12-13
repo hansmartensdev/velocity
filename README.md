@@ -83,6 +83,17 @@ Ask your agent to add a page or component, and it can follow the same steps Velo
 
 The `AGENTS.md` in this repo is for contributors to Velocity itself.
 
+## Velocity UI: components for any Astro site
+
+The components also install on their own, into any Astro + Tailwind CSS v4 project, with the shadcn CLI. The demo site serves them as a registry at `/r/`:
+
+```bash
+npx shadcn@latest add https://demo.deployvelocity.com/r/init.json      # tokens, themes, styles, utilities
+npx shadcn@latest add https://demo.deployvelocity.com/r/combobox.json  # any component, with what it uses
+```
+
+Then import `src/styles/velocity-ui.css` once, in your layout, in place of your own Tailwind entry. Your project needs a `components.json` (`npx shadcn@latest init` makes one), the `@/*` alias for `src/*` in `tsconfig.json`, and `@astrojs/react` for the components that come with a React version. Components that read a Velocity project's own config (header, footer, forms wired to Actions) aren't in the registry. The full list is at [/r/registry.json](https://demo.deployvelocity.com/r/registry.json); it's built from `component-registry.json` by `scripts/ui-registry.mjs`.
+
 ## Commands
 
 | Command | Description |
@@ -198,6 +209,10 @@ Every page is prerendered. A server adapter is still included because Astro Acti
 
 Force a target with `DEPLOY_TARGET=node|vercel|netlify|cloudflare`. With the Node adapter, run the server with `node dist/server/entry.mjs`.
 
+**Build once, run anywhere:** the build holds no paths of the machine that made it (Astro 7.5), so you can build in CI, copy `dist/` to a server with `node_modules/` beside it, and start it there with `node dist/server/entry.mjs`. A cached `dist/` can also be reused when the CI checkout moves. The server doesn't read `.env` by itself: set `CONTACT_FORM_ENDPOINT`, `NEWSLETTER_ENDPOINT` and `NEWSLETTER_API_KEY` in its environment, or copy `.env` too and start it with `node --env-file=.env dist/server/entry.mjs`.
+
+**Cloudflare Workers:** `pnpm add @astrojs/cloudflare` and `pnpm add -D wrangler`, name the Worker in `wrangler.toml`, then `DEPLOY_TARGET=cloudflare pnpm build` and `pnpm wrangler deploy`. Pages are built in Node and served as static files; only the form Actions run as a Worker.
+
 To add caching to an on-demand route, use `Astro.cache.set({ maxAge: 300, swr: 60, tags: ['products'] })` or add a pattern to `routeRules` in `astro.config.mjs`.
 
 ---
@@ -211,7 +226,7 @@ Velocity ships with Astro's hash-based CSP **enabled** (`security.csp` in `astro
 - Pages declare extra sources they need at render time with `Astro.csp.insertScriptResource()`. `Analytics.astro` adds the Google hosts only when GA/GTM is configured, and `/search` adds `'wasm-unsafe-eval'` for Pagefind.
 - A page rendered on demand (the 404 on a multilingual site, or a page you mark `prerender = false`) gets the policy as a `Content-Security-Policy` header instead, sent before the page has rendered, so a hash `<InlineScript />` adds while rendering doesn't reach it. `integrations/layout-csp.mjs` therefore puts the hashes of the layout's inline scripts in the config: the theme script, the opt-in speculation rules and the analytics scripts (listed whether or not GA/GTM is set: a hash admits only that exact script). For your own inline script on such a page, add its hash to `security.csp.scriptDirective.hashes`.
 
-Some directives (`frame-ancestors`, `report-uri`) are ignored in a `<meta>` CSP. Velocity sends `X-Frame-Options: DENY` from `vercel.json` and `netlify.toml` instead. CSP is not applied in `astro dev`. Test it with `pnpm build && pnpm preview`.
+Some directives (`frame-ancestors`, `report-uri`) are ignored in a `<meta>` CSP. Velocity sends `X-Frame-Options: SAMEORIGIN` from `vercel.json` and `netlify.toml` instead: no other site may frame your pages, and your own may (an editor showing a page beside its form). CSP is not applied in `astro dev`. Test it with `pnpm build && pnpm preview`.
 
 **Third-party scripts:** add their hosts with `Astro.csp.insertScriptResource('https://cdn.example.com')` in the component that loads them, or globally under `security.csp.scriptDirective.resources`.
 
