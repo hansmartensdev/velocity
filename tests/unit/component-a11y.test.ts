@@ -18,10 +18,10 @@ describe('Progress', () => {
 });
 
 describe('FormField', () => {
-  it('points its label at the id it is given', async () => {
+  it('points its label at the control named in `for`', async () => {
     const container = await AstroContainer.create();
     const html = await container.renderToString(FormField, {
-      props: { id: 'color', label: 'Favorite color' },
+      props: { for: 'color', label: 'Favorite color' },
       slots: { input: '<input id="color" type="color" name="color" />' },
     });
     expect(html).toContain('for="color"');
